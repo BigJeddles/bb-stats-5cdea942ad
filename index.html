@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Banana Brawl: live game stats</title>
+<meta name="description" content="Live, anonymous stats from Banana Brawl matches: card pick rates, arena balance, weapons and how many players come back.">
+<style>
+:root{color-scheme:light dark;
+  --bg:#fff8e7; --panel:#ffffff; --ink:#2a2112; --muted:#6f6450;
+  --line:#eadfc4; --grid:#efe6d0; --ref:#a39577;
+  --color-panel:var(--panel); --color-fg:var(--ink); --color-fg-muted:var(--muted); --color-border-line:var(--line);
+  --color-ok:#1f7a3f; --color-bad:#b3261e; --color-warn:#9a5b00;
+  --cds-text-secondary:var(--muted); --cds-chart-axis:var(--line); --cds-chart-grid:var(--grid); --cds-chart-reference:var(--ref); --cds-chart-muted:#c9bfa8;
+  --cds-surface-popover:var(--panel); --cds-border:var(--line); --cds-shadow-popover:0 4px 16px rgba(0,0,0,.15); --cds-radius:10px;
+  --cds-gap-xs:4px; --cds-gap-sm:8px; --cds-gap-md:14px; --cds-gap-lg:24px; --cds-pad-xs:4px; --cds-pad-sm:6px; --cds-pad-md:10px; --cds-pad-lg:18px;
+  --cds-font-size-caption:13px; --cds-font-size-heading:18px; --cds-font-size-title:34px; --cds-font-weight-medium:600;
+  --font-anthropic-serif:"Fraunces",Georgia,serif;}
+@media (prefers-color-scheme: dark){:root{--bg:#1c1a12;--panel:#262318;--ink:#f4ecd8;--muted:#b8ad94;--line:#3a3524;--grid:#332e20;--ref:#8a7f66;--color-ok:#6fcf8d;--color-bad:#ff8a80;--color-warn:#ffc266;--cds-chart-muted:#5a5340}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
+#dash-root{max-width:1240px;margin:0 auto;padding:28px 16px 48px}
+.dash-select{font:inherit;font-size:14px;padding:6px 10px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.dash-skeleton{opacity:.5}
+footer{color:var(--muted);font-size:13px;margin-top:32px}
+/* Older Safari (pre-14.5) has no flex gap and no CSS min(): spacing fallbacks */
+@supports not (inset:0){.bb>*+*{margin-top:24px}.bb-filters>*,.bb-legend>*{margin:0 14px 8px 0}.bb-filters label>*+*{margin-left:8px}}
+.bb-grid2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}@supports (width:min(1px,2px)){.bb-grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="dash-root">
+<style>
+.bb { --bb-gap: var(--cds-gap-lg); display: flex; flex-direction: column; gap: var(--bb-gap); }
+.bb-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.bb-lede { color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; max-width: 70ch; }
+.bb-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+.bb-filters label { display: flex; gap: var(--cds-gap-sm); align-items: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+.bb-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.bb-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bb-tile-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); min-height: 1.2em; }
+.bb-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--cds-gap-md); }
+.bb-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.bb-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-md); }
+.bb-chart { position: relative; min-height: 260px; }
+.bb-chart svg { display: block; width: 100%; overflow: visible; }
+.bb-chart .tick text, .bb-axis-label { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+.bb-chart .domain { stroke: var(--cds-chart-axis); }
+.bb-chart .tick line { stroke: var(--cds-chart-grid); }
+.bb-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 5; }
+.bb-tip b { display: block; color: var(--color-fg); }
+.bb-tip span { color: var(--cds-text-secondary); }
+.bb-tablewrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+.bb-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.bb-table th, .bb-table td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.bb-table th:first-child, .bb-table td:first-child { text-align: left; }
+.bb-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); position: sticky; top: 0; background: var(--color-panel); cursor: pointer; }
+.bb-good { color: var(--color-ok); } .bb-bad { color: var(--color-bad); } .bb-warn { color: var(--color-warn); }
+.bb-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-sm); }
+.bb-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.bb-fail { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-md) 0; }
+.bb-section { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-heading); margin: var(--cds-gap-lg) 0 0; }
+.bb-section-lede { color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; max-width: 70ch; font-size: var(--cds-font-size-caption); }
+.bb details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bb details summary { cursor: pointer; }
+.bb details li { margin: var(--cds-gap-xs) 0; }
+</style>
+
+<div class="bb">
+  <header>
+    <h1 class="bb-title" id="title">Banana Brawl: live game stats</h1>
+    <p class="bb-lede" id="lede">Across <b data-draw="lede-matches" data-source="kpi" data-field="matches" data-row="0" class="dash-skeleton">—</b> matches, players took <b data-draw="lede-topcard" data-source="cards">—</b> most often for its offers, and <b data-draw="lede-arena" data-source="arenas">—</b> had the longest rounds.</p>
+  </header>
+
+  <p class="bb-lede" id="status-note" data-draw="status"></p>
+  <p class="bb-lede" id="empty-note" data-draw="empty" data-source="kpi retkpi" hidden></p>
+
+  <div class="bb-filters" id="filters">
+    <label>Build <select class="dash-select" data-draw="version" aria-label="Game version" data-source="versions"></select></label>
+    <label>Players <select class="dash-select" data-draw="players" aria-label="Player count" data-source="events"></select></label>
+  </div>
+
+  <section class="bb-tiles" id="kpis">
+    <div class="bb-card" id="kpi-matches" data-embeddable><div class="bb-tile-label">Matches</div><div class="bb-tile-value dash-skeleton" data-draw="kpi" data-k="matches" data-source="kpi" data-field="matches" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-rounds" data-embeddable><div class="bb-tile-label">Rounds</div><div class="bb-tile-value dash-skeleton" data-draw="kpi" data-k="rounds" data-source="kpi" data-field="rounds" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-roundlen" data-embeddable><div class="bb-tile-label">Avg round length</div><div class="bb-tile-value dash-skeleton" data-draw="kpi" data-k="avg_round_s" data-unit="s" data-source="kpi" data-field="avg_round_s" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-matchlen" data-embeddable><div class="bb-tile-label">Avg match length</div><div class="bb-tile-value dash-skeleton" data-draw="kpi" data-k="avg_match_min" data-unit=" min" data-source="kpi" data-field="avg_match_min" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-installs" data-embeddable><div class="bb-tile-label">Hosting installs</div><div class="bb-tile-value dash-skeleton" data-draw="kpi" data-k="installs" data-source="kpi" data-field="installs" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-autopick" data-embeddable><div class="bb-tile-label">Card picks left to the timer</div><div class="bb-tile-value dash-skeleton" data-draw="kpi" data-k="timeout_pct" data-unit="%" data-source="kpi" data-field="timeout_pct" data-row="0">—</div></div>
+  </section>
+
+  <section class="bb-grid2">
+    <div class="bb-card" id="card-pickrate" data-embeddable>
+      <h2>Card pick rate</h2>
+      <p class="bb-sub">Share of offers where the card was taken. Each offer shows 3 cards, so 33% is a neutral pick. Human picks only; bots and timeouts are left out.</p>
+      <div class="bb-chart" data-draw="pickrate" data-source="cards" style="min-height:520px"></div>
+    </div>
+    <div class="bb-card" id="card-power" data-embeddable>
+      <h2>Popular vs strong</h2>
+      <p class="bb-sub">Pick rate against how often the holder wins a round, relative to their fair share (1.0 = wins as often as an even split). Top-right is popular and strong (nerf candidates); bottom-left is ignored and weak (buff or rework).</p>
+      <div class="bb-chart" data-draw="power" data-source="cards" style="min-height:420px"></div>
+      <div class="bb-legend" data-draw="power-legend" data-source="cards"></div>
+    </div>
+  </section>
+
+  <section class="bb-card" id="card-table" data-embeddable>
+    <h2>All cards</h2>
+    <p class="bb-sub">Click a column to sort. Win lift uses every round played while the card was held.</p>
+    <div class="bb-tablewrap">
+      <table class="bb-table" data-source="cards" data-row-key="card">
+        <thead><tr>
+          <th data-field="card" data-sort="card">Card</th>
+          <th data-field="rarity" data-sort="rarity">Rarity</th>
+          <th data-field="offered" data-sort="offered">Offered</th>
+          <th data-field="picked" data-sort="picked">Picked</th>
+          <th data-field="pick_rate" data-sort="pick_rate">Pick rate</th>
+          <th data-field="rounds_held" data-sort="rounds_held">Rounds held</th>
+          <th data-field="win_lift" data-sort="win_lift">Win lift</th>
+        </tr></thead>
+        <tbody data-draw="cardrows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bb-grid2">
+    <div class="bb-card" id="card-arenas" data-embeddable>
+      <h2>Round length by arena</h2>
+      <p class="bb-sub">Bar is the median round in seconds; the whisker runs from the 25th to the 75th percentile.</p>
+      <div class="bb-chart" data-draw="arenalen" data-source="arenas" style="min-height:300px"></div>
+    </div>
+    <div class="bb-card" id="card-weapons" data-embeddable>
+      <h2>Kills by weapon</h2>
+      <p class="bb-sub">Credited to the last player to land a hit within 8 seconds of the fall. Kills with no recent hitter count as Environment.</p>
+      <div class="bb-chart" data-draw="weapons" data-source="weapons" style="min-height:300px"></div>
+    </div>
+  </section>
+
+  <section class="bb-card" id="card-arena-table" data-embeddable>
+    <h2>Arena health</h2>
+    <p class="bb-sub">Spawn fairness is the best slot's round win rate divided by an even split; above 1.25 suggests a spawn point is favoured.</p>
+    <div class="bb-tablewrap">
+      <table class="bb-table" data-source="arenas" data-row-key="arena">
+        <thead><tr>
+          <th data-field="arena">Arena</th>
+          <th data-field="rounds">Rounds</th>
+          <th data-field="median_s">Median round (s)</th>
+          <th data-field="deaths_per_round">Deaths / round</th>
+          <th data-field="env_pct">Environment deaths</th>
+          <th data-field="best_slot">Best slot</th>
+          <th data-field="fairness">Spawn fairness</th>
+        </tr></thead>
+        <tbody data-draw="arenarows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bb-card" id="card-deathmap" data-embeddable>
+    <h2>Where players fall</h2>
+    <p class="bb-sub">Last position before each death, top-down (x across, z up), one dot per death. Dense patches show the ledges and hazards that decide rounds.</p>
+    <div class="bb-filters"><label>Arena <select class="dash-select" data-draw="deatharena" aria-label="Arena for death map" data-source="arenas"></select></label></div>
+    <div class="bb-chart" data-draw="deathmap" data-source="deaths" style="min-height:360px"></div>
+  </section>
+
+  <header id="retention-head">
+    <h2 class="bb-section">Players coming back</h2>
+    <p class="bb-section-lede">Every player's game logs its own sessions, so these count each install, host or not. The build and player filters above don't apply here.</p>
+  </header>
+
+  <section class="bb-tiles" id="retention-kpis">
+    <div class="bb-card" id="kpi-d1" data-embeddable><div class="bb-tile-label">Day-1 retention</div><div class="bb-tile-value dash-skeleton" data-draw="rkpi" data-k="d1" data-unit="%" data-source="retkpi" data-field="d1" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-d7" data-embeddable><div class="bb-tile-label">Day-7 retention</div><div class="bb-tile-value dash-skeleton" data-draw="rkpi" data-k="d7" data-unit="%" data-source="retkpi" data-field="d7" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-d30" data-embeddable><div class="bb-tile-label">Day-30 retention</div><div class="bb-tile-value dash-skeleton" data-draw="rkpi" data-k="d30" data-unit="%" data-source="retkpi" data-field="d30" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-firstmatch" data-embeddable><div class="bb-tile-label">New players who reach a match</div><div class="bb-tile-value dash-skeleton" data-draw="rkpi" data-k="first_session_match_pct" data-unit="%" data-source="retkpi" data-field="first_session_match_pct" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-sesslen" data-embeddable><div class="bb-tile-label">Median session</div><div class="bb-tile-value dash-skeleton" data-draw="rkpi" data-k="median_session_min" data-unit=" min" data-source="retkpi" data-field="median_session_min" data-row="0">—</div></div>
+    <div class="bb-card" id="kpi-sessinst" data-embeddable><div class="bb-tile-label">Sessions per install</div><div class="bb-tile-value dash-skeleton" data-draw="rkpi" data-k="sessions_per_install" data-source="retkpi" data-field="sessions_per_install" data-row="0">—</div></div>
+  </section>
+
+  <section class="bb-grid2">
+    <div class="bb-card" id="card-retcurve" data-embeddable>
+      <h2>Retention curve</h2>
+      <p class="bb-sub">Share of installs that played on each day after their first. Each day only counts installs old enough to have reached it.</p>
+      <div class="bb-chart" data-draw="retcurve" data-source="retcurve" style="min-height:280px"></div>
+    </div>
+    <div class="bb-card" id="card-funnel" data-embeddable>
+      <h2>First-session funnel</h2>
+      <p class="bb-sub">How far new players got in their very first session. The biggest drop between two bars is the first thing to fix.</p>
+      <div class="bb-chart" data-draw="funnel" data-source="funnel" style="min-height:280px"></div>
+    </div>
+  </section>
+
+  <section class="bb-card" id="card-comeback" data-embeddable>
+    <h2>Who came back within a week</h2>
+    <p class="bb-sub">Each session is judged by its last match. Bars show the share of sessions followed by another within 7 days; the dashed line is the overall rate. Bars well left of it point at what makes players stop.</p>
+    <div class="bb-chart" data-draw="comeback" data-source="comeback" style="min-height:420px"></div>
+  </section>
+
+  <section class="bb-card" id="card-cohorts" data-embeddable>
+    <h2>Retention by install week</h2>
+    <p class="bb-sub">Compare weeks to see whether an update moved retention. Blank means the week is too recent to measure.</p>
+    <div class="bb-tablewrap">
+      <table class="bb-table" data-source="cohorts" data-row-key="week">
+        <thead><tr>
+          <th data-field="week">Install week</th>
+          <th data-field="installs">Installs</th>
+          <th data-field="d1">Day 1</th>
+          <th data-field="d7">Day 7</th>
+          <th data-field="d30">Day 30</th>
+        </tr></thead>
+        <tbody data-draw="cohortrows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details id="notes">
+    <summary>How these numbers are made</summary>
+    <ul>
+      <li>Live from the game's Supabase table (last 90 days), refreshed when the page is opened.</li>
+      <li>Retention counts an install as active on a day if it started a session that day (UTC). Day 1 is the day after the first session.</li>
+      <li>"Came back" uses sessions that ended at least 7 days before the newest data, so recent sessions don't count as lost players.</li>
+      <li>The host's game logs each match: round starts and ends, every death with its position, every card offer and pick, and per-round hit totals. Clients log no match events, so each match counts once; every player logs their own sessions and results.</li>
+      <li>Players are an anonymous install id and a slot number. No Steam ID, name or IP is recorded.</li>
+      <li>Round 1 of every match is the Tiki tutorial round, so it is shown as its own arena.</li>
+      <li>Win lift = rounds won while holding the card, divided by the rounds an even split would give (1 ÷ players in each round).</li>
+    </ul>
+  </details>
+</div>
+
+
+
+<footer>Anonymous gameplay data only: no names, Steam IDs or IP addresses. Players can opt out in Settings. Updates when the page is opened.</footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+// Stand-in for the dashboard runtime: same calls, computed in the page from one fetch.
+window.dash = (function () {
+  const calcs = {}, draws = {};
+  let raw = { status: 'loading', data: [], message: '' }, params = {}, cache = {};
+  const key = () => JSON.stringify(params);
+  const api = {
+    colors: ['#d9822b', '#2f7fc1', '#3a9a5b', '#c2457a'],
+    loader() {},
+    calc(id, o) { calcs[id] = o; },
+    data(id) {
+      if (id === 'events') return raw;
+      const c = calcs[id];
+      if (!c) return { status: 'missing', data: null };
+      if (raw.status !== 'ok') return { status: raw.status, data: null, message: raw.message };
+      const k = id + key();
+      if (!(k in cache)) cache[k] = c.fn(...c.inputs.map((i) => api.data(i).data));
+      return { status: 'ok', data: cache[k] };
+    },
+    draw(name, fn) {
+      if (fn) draws[name] = fn;
+      const f = draws[name]; if (!f) return;
+      document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => { try { f(el); } catch (e) { console.error(name, e); } });
+    },
+    params: () => params,
+    setParams(p) { for (const k in p) { if (p[k] == null || p[k] === '') delete params[k]; else params[k] = p[k]; } cache = {}; api.redraw(); },
+    resetParams() { params = {}; cache = {}; api.redraw(); },
+    redraw() { for (const n in draws) api.draw(n); },
+    _set(r) { raw = r; cache = {}; api.redraw(); },
+  };
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(api.redraw, 150); });
+  return api;
+})();
+</script>
+<script>
+(function () {
+  const num = (v) => (v == null || v === '' ? null : +v);
+  const P = (e) => (typeof e.payload === 'string' ? JSON.parse(e.payload) : e.payload || {});
+  window.bbP = P;
+
+  // Supabase's execute_sql answers in text: the rows are the JSON between the untrusted-data tag lines.
+  dash.loader('events', {
+    description: 'Reads the rows out of the Supabase answer text.',
+    fn: ({ answer }) => {
+      if (answer && typeof answer === 'object' && answer.error) throw new Error(answer.error.message || String(answer.error));
+      const text = typeof answer === 'string' ? answer : String(answer || '');
+      const m = text.match(/^<untrusted-data-[^>]+>\n([\s\S]*)\n<\/untrusted-data-/m);
+      if (!m) throw new Error(text.slice(0, 300) || 'Supabase gave no rows');
+      return JSON.parse(m[1]);
+    },
+  });
+
+  // Filters apply to every calc: events are kept by build and by the match's player count.
+  window.bbFilter = function (events, params) {
+    const ver = params.version || '';
+    const players = params.players || '';
+    const sizes = new Map();
+    for (const e of events) if (e.type === 'match_start') sizes.set(e.match_id, String(P(e).players));
+    return events.filter((e) => (!ver || e.version === ver) && (!players || sizes.get(e.match_id) === players));
+  };
+
+  dash.calc('versions', {
+    title: 'Game versions in the data',
+    inputs: ['events'],
+    fn: (events) => [...new Set(events.map((e) => e.version))].sort().map((version) => ({ version })),
+  });
+
+  dash.calc('kpi', {
+    title: 'Headline totals',
+    description: 'Counts of matches, rounds and installs, average round and match length, and the share of human card picks the timer made.',
+    inputs: ['events'],
+    fn: (events) => {
+      const ev = window.bbFilter(events, dash.params());
+      const P = window.bbP;
+      const ends = ev.filter((e) => e.type === 'round_end');
+      const mEnds = ev.filter((e) => e.type === 'match_end');
+      const picks = ev.filter((e) => e.type === 'card_pick' && !P(e).bot);
+      const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+      return [{
+        matches: new Set(ev.filter((e) => e.type === 'match_start').map((e) => e.match_id)).size,
+        rounds: ends.length,
+        avg_round_s: Math.round(avg(ends.map((e) => +P(e).duration))),
+        avg_match_min: Math.round(avg(mEnds.map((e) => +P(e).duration)) / 6) / 10,
+        installs: new Set(ev.filter((e) => e.type === 'match_start').map((e) => e.install_id)).size,
+        timeout_pct: picks.length ? Math.round((picks.filter((e) => P(e).auto).length / picks.length) * 1000) / 10 : 0,
+      }];
+    },
+  });
+
+  dash.calc('cards', {
+    title: 'Card pick rate and win lift',
+    description: 'Per card: times offered and picked by humans (timeouts left out), pick rate, rounds held, and rounds won while held divided by an even-split share.',
+    inputs: ['events'],
+    fn: (events) => {
+      const ev = window.bbFilter(events, dash.params()).slice().sort((a, b) => (a.ts < b.ts ? -1 : 1));
+      const P = window.bbP;
+      const c = new Map();
+      const get = (name, rarity) => {
+        if (!c.has(name)) c.set(name, { card: name, rarity: rarity || '', offered: 0, picked: 0, rounds_held: 0, won: 0, fair: 0 });
+        const r = c.get(name); if (rarity) r.rarity = rarity; return r;
+      };
+      const held = new Map(); // match_id -> slot -> [cards]
+      for (const e of ev) {
+        const p = P(e);
+        if (e.type === 'card_pick') {
+          if (!held.has(e.match_id)) held.set(e.match_id, new Map());
+          const h = held.get(e.match_id);
+          if (!h.has(p.slot)) h.set(p.slot, []);
+          h.get(p.slot).push(p.picked);
+          get(p.picked, p.rarity);
+          if (p.bot || p.auto) continue;
+          for (const o of p.offered || []) get(o).offered++;
+          get(p.picked).picked++;
+        } else if (e.type === 'round_end') {
+          const h = held.get(e.match_id); if (!h) continue;
+          const n = (p.players || []).length || 2;
+          for (const [slot, cs] of h) for (const name of cs) {
+            const r = get(name); r.rounds_held++; r.fair += 1 / n; if (+p.winner === +slot) r.won++;
+          }
+        }
+      }
+      return [...c.values()].filter((r) => r.offered > 0).map((r) => ({
+        card: r.card, rarity: r.rarity, offered: r.offered, picked: r.picked,
+        pick_rate: Math.round((r.picked / r.offered) * 1000) / 10,
+        rounds_held: r.rounds_held,
+        win_lift: r.fair > 0 ? Math.round((r.won / r.fair) * 100) / 100 : null,
+      })).sort((a, b) => b.pick_rate - a.pick_rate);
+    },
+  });
+
+  dash.calc('arenas', {
+    title: 'Arena round length, deaths and spawn fairness',
+    description: 'Per arena: rounds, median and quartile round length, deaths per round, share of deaths with no recent hitter, and the best slot\'s win rate over an even split.',
+    inputs: ['events'],
+    fn: (events) => {
+      const ev = window.bbFilter(events, dash.params());
+      const P = window.bbP;
+      const a = new Map();
+      const get = (n) => { if (!a.has(n)) a.set(n, { durs: [], deaths: 0, env: 0, slotWins: {}, slotRounds: {} }); return a.get(n); };
+      for (const e of ev) {
+        const p = P(e);
+        if (e.type === 'round_end') {
+          const r = get(p.arena); r.durs.push(+p.duration);
+          for (const pl of p.players || []) {
+            r.slotRounds[pl.slot] = (r.slotRounds[pl.slot] || 0) + 1 / (p.players.length);
+            if (+p.winner === +pl.slot) r.slotWins[pl.slot] = (r.slotWins[pl.slot] || 0) + 1;
+          }
+        } else if (e.type === 'death') {
+          const r = get(p.arena); r.deaths++; if (+p.killer < 0) r.env++;
+        }
+      }
+      const q = (arr, f) => { const s = arr.slice().sort((x, y) => x - y); return d3.quantile(s, f); };
+      return [...a.entries()].filter(([, r]) => r.durs.length).map(([arena, r]) => {
+        let best = null, fair = null;
+        for (const s in r.slotRounds) {
+          const f = (r.slotWins[s] || 0) / r.slotRounds[s];
+          if (fair == null || f > fair) { fair = f; best = +s + 1; }
+        }
+        return {
+          arena, rounds: r.durs.length,
+          median_s: Math.round(q(r.durs, 0.5)), p25_s: Math.round(q(r.durs, 0.25)), p75_s: Math.round(q(r.durs, 0.75)),
+          deaths_per_round: Math.round((r.deaths / r.durs.length) * 10) / 10,
+          env_pct: r.deaths ? Math.round((r.env / r.deaths) * 1000) / 10 : 0,
+          best_slot: best ? 'P' + best : '', fairness: fair != null ? Math.round(fair * 100) / 100 : null,
+        };
+      }).sort((x, y) => y.median_s - x.median_s);
+    },
+  });
+
+  dash.calc('weapons', {
+    title: 'Kills by weapon',
+    description: 'Deaths grouped by the weapon of the last player to hit the victim within 8 seconds; no hitter counts as Environment.',
+    inputs: ['events'],
+    fn: (events) => {
+      const ev = window.bbFilter(events, dash.params());
+      const m = new Map();
+      for (const e of ev) if (e.type === 'death') { const w = window.bbP(e).weapon || 'Environment'; m.set(w, (m.get(w) || 0) + 1); }
+      const tot = d3.sum([...m.values()]);
+      return [...m.entries()].map(([weapon, kills]) => ({ weapon, kills, share: tot ? Math.round((kills / tot) * 1000) / 10 : 0 })).sort((a, b) => b.kills - a.kills);
+    },
+  });
+
+  // ── Retention and churn (per-install events from every player; build and player filters don't apply) ──
+  const DAY = 864e5;
+  const dayOf = (ts) => Math.floor(Date.parse(ts) / DAY);
+  window.bbInstalls = function (events) {
+    const P = window.bbP, inst = new Map();
+    let end = 0;
+    for (const e of events) {
+      if (e.type !== 'session_start') continue;
+      const d = dayOf(e.ts); if (d > end) end = d;
+      if (!inst.has(e.install_id)) inst.set(e.install_id, { first: d, days: new Set(), sessions: [] });
+      const r = inst.get(e.install_id); r.first = Math.min(r.first, d); r.days.add(d); r.sessions.push(Date.parse(e.ts));
+    }
+    return { inst, end };
+  };
+
+  dash.calc('retkpi', {
+    title: 'Retention headline',
+    description: 'Day-1, day-7 and day-30 retention over installs old enough to have reached that day, installs, median session length, sessions per install, and the share of new players who reached a match in their first session.',
+    inputs: ['events'],
+    fn: (events) => {
+      const P = window.bbP, { inst, end } = window.bbInstalls(events);
+      const ret = (n) => { let el = 0, k = 0; for (const r of inst.values()) if (r.first + n <= end) { el++; if (r.days.has(r.first + n)) k++; } return el ? Math.round((k / el) * 1000) / 10 : null; };
+      const lens = events.filter((e) => e.type === 'session_end').map((e) => +P(e).duration / 60).sort((a, b) => a - b);
+      const firstSess = new Set(events.filter((e) => e.type === 'session_start' && P(e).first).map((e) => e.session_id));
+      const reached = new Set(events.filter((e) => e.type === 'funnel' && P(e).step === 'match' && firstSess.has(e.session_id)).map((e) => e.session_id));
+      let sessions = 0; for (const r of inst.values()) sessions += r.sessions.length;
+      return [{
+        installs: inst.size, d1: ret(1), d7: ret(7), d30: ret(30),
+        median_session_min: lens.length ? Math.round(d3.quantile(lens, 0.5) * 10) / 10 : null,
+        sessions_per_install: inst.size ? Math.round((sessions / inst.size) * 10) / 10 : null,
+        first_session_match_pct: firstSess.size ? Math.round((reached.size / firstSess.size) * 1000) / 10 : null,
+      }];
+    },
+  });
+
+  dash.calc('retcurve', {
+    title: 'Retention curve',
+    description: 'For each day 0–30 after install: share of installs old enough to reach that day that played on it.',
+    inputs: ['events'],
+    fn: (events) => {
+      const { inst, end } = window.bbInstalls(events), out = [];
+      for (let n = 0; n <= 30; n++) {
+        let el = 0, k = 0;
+        for (const r of inst.values()) if (r.first + n <= end) { el++; if (r.days.has(r.first + n)) k++; }
+        if (el >= 10) out.push({ day: n, retained_pct: Math.round((k / el) * 1000) / 10, installs: el });
+      }
+      return out;
+    },
+  });
+
+  dash.calc('cohorts', {
+    title: 'Retention by install week',
+    description: 'Installs grouped by the Monday of their first session week, with day-1, day-7 and day-30 retention among those old enough.',
+    inputs: ['events'],
+    fn: (events) => {
+      const { inst, end } = window.bbInstalls(events), w = new Map();
+      for (const r of inst.values()) {
+        const dow = (new Date(r.first * DAY).getUTCDay() + 6) % 7, wk = r.first - dow;
+        if (!w.has(wk)) w.set(wk, []); w.get(wk).push(r);
+      }
+      const pct = (rs, n) => { const el = rs.filter((r) => r.first + n <= end); return el.length ? Math.round((el.filter((r) => r.days.has(r.first + n)).length / el.length) * 1000) / 10 : null; };
+      return [...w.entries()].sort((a, b) => b[0] - a[0]).map(([wk, rs]) => ({
+        week: new Date(wk * DAY).toISOString().slice(0, 10), installs: rs.length, d1: pct(rs, 1), d7: pct(rs, 7), d30: pct(rs, 30),
+      }));
+    },
+  });
+
+  dash.calc('funnel', {
+    title: 'First-session funnel',
+    description: 'New installs: share whose first session reached each step, and share who started a second session within 7 days (installs at least 7 days old).',
+    inputs: ['events'],
+    fn: (events) => {
+      const P = window.bbP, { inst, end } = window.bbInstalls(events);
+      const firstSess = new Map();
+      for (const e of events) if (e.type === 'session_start' && P(e).first) firstSess.set(e.session_id, e.install_id);
+      const reached = { launch: new Set(), online: new Set(), match: new Set(), first_round: new Set(), match_end: new Set() };
+      for (const e of events) if (e.type === 'funnel' && firstSess.has(e.session_id) && reached[P(e).step]) reached[P(e).step].add(e.session_id);
+      const total = firstSess.size;
+      const labels = { launch: 'Launched', online: 'Hosted or joined', match: 'Started a match', first_round: 'Finished a round', match_end: 'Finished a match' };
+      const rows = Object.keys(labels).map((k) => ({ step: labels[k], installs: reached[k].size, pct: total ? Math.round((reached[k].size / total) * 1000) / 10 : 0 }));
+      let el = 0, back = 0;
+      for (const [sid, id] of firstSess) {
+        const r = inst.get(id); if (!r || r.first + 7 > end) continue;
+        el++; const t0 = Math.min(...r.sessions);
+        if (r.sessions.some((t) => t > t0 && t - t0 <= 7 * DAY)) back++;
+      }
+      rows.push({ step: 'Came back within 7 days', installs: back, pct: el ? Math.round((back / el) * 1000) / 10 : 0 });
+      return rows;
+    },
+  });
+
+  dash.calc('comeback', {
+    title: 'Came back after…',
+    description: 'For each session that ended at least 7 days before the newest data: the last match in it, and whether the same install started another session within 7 days, grouped by what that match was like.',
+    inputs: ['events'],
+    fn: (events) => {
+      const P = window.bbP, { inst, end } = window.bbInstalls(events);
+      const lastBySession = new Map(), sessionsSeen = new Map();
+      for (const e of events) {
+        if (e.type === 'session_start') sessionsSeen.set(e.session_id, e);
+        if (e.type === 'match_result' || e.type === 'match_leave') {
+          const prev = lastBySession.get(e.session_id);
+          if (!prev || prev.ts < e.ts) lastBySession.set(e.session_id, e);
+        }
+      }
+      const groups = new Map();
+      const add = (group, cond, order, back) => {
+        const k = group + '|' + cond;
+        if (!groups.has(k)) groups.set(k, { group, condition: cond, order, sessions: 0, back: 0 });
+        const g = groups.get(k); g.sessions++; if (back) g.back++;
+      };
+      for (const [sid, s] of sessionsSeen) {
+        const t = Date.parse(s.ts); if (Math.floor(t / DAY) + 7 > end) continue;
+        const r = inst.get(s.install_id); if (!r) continue;
+        const nextT = r.sessions.filter((x) => x > t).sort((a, b) => a - b)[0];
+        const back = nextT != null && nextT - t <= 7 * DAY;
+        add('Overall', 'Every session', 0, back);
+        const m = lastBySession.get(sid);
+        if (!m) { add('Last match', 'Played no match', 5, back); continue; }
+        const p = P(m);
+        const out = m.type === 'match_leave' ? 'Left before the end' : +p.rank === 1 ? 'Won' : +p.rank === +p.of ? 'Finished last' : 'Placed in between';
+        add('Last match', out, { 'Won': 1, 'Placed in between': 2, 'Finished last': 3, 'Left before the end': 4 }[out], back);
+        const fps = +p.avg_fps;
+        add('Frame rate', fps < 40 ? 'Under 40 fps' : fps < 60 ? '40–59 fps' : '60 fps or more', fps < 40 ? 8 : fps < 60 ? 7 : 6, back);
+        add('Opponents', +p.bots > 0 ? 'With a bot' : 'All human', +p.bots > 0 ? 10 : 9, back);
+        add('Lobby size', p.players + ' players', 10 + +p.players, back);
+      }
+      return [...groups.values()].sort((a, b) => a.order - b.order).map((g) => ({
+        group: g.group, condition: g.condition, sessions: g.sessions, return_pct: Math.round((g.back / g.sessions) * 1000) / 10,
+      }));
+    },
+  });
+
+  dash.calc('deaths', {
+    title: 'Death positions',
+    description: 'x and z of every death in the chosen arena.',
+    inputs: ['events'],
+    fn: (events) => {
+      const params = dash.params();
+      const ev = window.bbFilter(events, params);
+      const arena = params.arena || '';
+      return ev.filter((e) => e.type === 'death').map((e) => window.bbP(e)).filter((p) => !arena || p.arena === arena)
+        .map((p) => ({ arena: p.arena, x: +p.x, z: +p.z, killer: +p.killer }));
+    },
+  });
+})();
+</script>
+<script>
+(function () {
+  const ok = (id) => { const d = dash.data(id); return d.status === 'ok' ? d.data : null; };
+  const failed = (id) => dash.data(id).status === 'error';
+  const fmt = d3.format(',');
+  const unskel = (el, id) => { if (dash.data(id).status !== 'loading') el.classList.remove('dash-skeleton'); };
+
+  function tipOf(el) {
+    const t = document.createElement('div'); t.className = 'bb-tip'; t.hidden = true; el.appendChild(t); return t;
+  }
+  function showTip(tip, el, evt, title, lines) {
+    tip.replaceChildren();
+    const b = document.createElement('b'); b.textContent = title; tip.appendChild(b);
+    for (const l of lines) { const s = document.createElement('span'); s.textContent = l; tip.appendChild(s); tip.appendChild(document.createElement('br')); }
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    let x = evt.clientX - r.left + 12, y = evt.clientY - r.top + 12;
+    if (x + tip.offsetWidth > r.width) x = Math.max(0, evt.clientX - r.left - tip.offsetWidth - 12);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function placeholder(el, id) {
+    el.replaceChildren();
+    const d = document.createElement('div'); d.className = 'bb-fail';
+    d.textContent = failed(id) ? 'This chart could not load its data.' : '—';
+    el.appendChild(d);
+  }
+
+  // ── Filters ──
+  dash.draw('version', (sel) => {
+    const v = ok('versions') || [];
+    sel.replaceChildren(new Option('All builds', ''), ...v.map((r) => new Option(r.version, r.version)));
+    sel.value = dash.params().version || '';
+    sel.onchange = () => dash.setParams({ version: sel.value || null });
+  });
+  dash.draw('players', (sel) => {
+    sel.replaceChildren(new Option('Any', ''), new Option('2 players', '2'), new Option('3 players', '3'), new Option('4 players', '4'));
+    sel.value = dash.params().players || '';
+    sel.onchange = () => dash.setParams({ players: sel.value || null });
+  });
+  dash.draw('deatharena', (sel) => {
+    const a = ok('arenas') || [];
+    const cur = dash.params().arena || '';
+    sel.replaceChildren(new Option('All arenas', ''), ...a.map((r) => new Option(r.arena, r.arena)));
+    sel.value = cur;
+    sel.onchange = () => dash.setParams({ arena: sel.value || null });
+  });
+
+  // ── Empty state ──
+  dash.draw('empty', (el) => {
+    const k = ok('kpi'), r = ok('retkpi');
+    const none = k && r && k[0].matches === 0 && r[0].installs === 0;
+    el.hidden = !none;
+    el.textContent = none ? 'No games have been logged yet. Charts fill in as soon as a build with telemetry turned on is played.' : '';
+  });
+
+  // ── Headline ──
+  dash.draw('lede-matches', (el) => { const k = ok('kpi'); el.textContent = k ? fmt(k[0].matches) : '—'; unskel(el, 'kpi'); });
+  dash.draw('lede-topcard', (el) => { const c = ok('cards'); el.textContent = c && c.length ? c[0].card : '—'; });
+  dash.draw('lede-arena', (el) => { const a = ok('arenas'); el.textContent = a && a.length ? a[0].arena : '—'; });
+  dash.draw('kpi', (el) => {
+    const k = ok('kpi'); const key = el.dataset.k; const u = el.dataset.unit || '';
+    el.textContent = k ? (key === 'avg_match_min' || key === 'timeout_pct' ? k[0][key] : fmt(k[0][key])) + u : '—';
+    unskel(el, 'kpi');
+  });
+
+  // ── Pick rate bars ──
+  dash.draw('pickrate', (el) => {
+    const rows = ok('cards'); if (!rows || !rows.length) return placeholder(el, 'cards');
+    el.replaceChildren();
+    const W = el.clientWidth, barH = 14, gap = 4;
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Pick rate per card, sorted highest first');
+    const probe = svg.append('text').attr('class', 'bb-axis-label');
+    let lw = 0; for (const r of rows) { probe.text(r.card); lw = Math.max(lw, probe.node().getComputedTextLength()); } probe.remove();
+    const m = { l: Math.min(lw + 10, W * 0.45), r: 44, t: 18, b: 4 };
+    const H = m.t + rows.length * (barH + gap) + m.b;
+    svg.attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+    const x = d3.scaleLinear().domain([0, Math.max(100, d3.max(rows, (r) => r.pick_rate))]).range([m.l, W - m.r]);
+    svg.append('g').attr('transform', `translate(0,${m.t})`).call(d3.axisTop(x).ticks(Math.max(2, Math.floor((W - m.l) / 80))).tickFormat((d) => d + '%').tickSize(-(H - m.t - m.b))).call((g) => g.select('.domain').remove());
+    svg.append('line').attr('x1', x(33.3)).attr('x2', x(33.3)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    const g = svg.selectAll('g.row').data(rows).join('g').attr('class', 'row').attr('transform', (d, i) => `translate(0,${m.t + gap / 2 + i * (barH + gap)})`);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', m.l - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => d.card);
+    g.append('rect').attr('x', m.l).attr('height', barH).attr('rx', 3).attr('width', (d) => Math.max(1, x(d.pick_rate) - m.l)).style('fill', dash.colors[0]);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', (d) => x(d.pick_rate) + 4).attr('y', barH / 2).attr('dy', '0.35em').text((d) => d.pick_rate + '%');
+    const tip = tipOf(el);
+    g.append('rect').attr('x', 0).attr('width', W).attr('height', barH + gap).attr('y', -gap / 2).style('fill', 'transparent')
+      .on('pointermove', (e, d) => showTip(tip, el, e, d.card, [`${d.rarity} · picked ${fmt(d.picked)} of ${fmt(d.offered)} offers`, `Pick rate ${d.pick_rate}%`]))
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  // ── Popular vs strong scatter ──
+  const rarities = ['Common', 'Uncommon', 'Rare', 'Epic'];
+  dash.draw('power-legend', (el) => {
+    el.replaceChildren();
+    rarities.forEach((r, i) => { const s = document.createElement('span'); const dot = document.createElement('i'); dot.style.background = dash.colors[i]; s.append(dot, r); el.appendChild(s); });
+  });
+  dash.draw('power', (el) => {
+    const rows = (ok('cards') || []).filter((r) => r.win_lift != null && r.rounds_held >= 10);
+    if (!rows.length) return placeholder(el, 'cards');
+    el.replaceChildren();
+    const W = el.clientWidth, H = 400, m = { l: 44, r: 16, t: 12, b: 38 };
+    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Scatter of card pick rate against win lift');
+    const x = d3.scaleLinear().domain([0, Math.max(80, d3.max(rows, (r) => r.pick_rate) + 5)]).range([m.l, W - m.r]);
+    const ext = d3.extent(rows, (r) => r.win_lift);
+    const y = d3.scaleLinear().domain([Math.min(0.6, ext[0] - 0.05), Math.max(1.4, ext[1] + 0.05)]).range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 90))).tickFormat((d) => d + '%'));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat((d) => d.toFixed(1) + '×'));
+    svg.append('line').attr('x1', x(33.3)).attr('x2', x(33.3)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(1)).attr('y2', y(1)).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    svg.append('text').attr('class', 'bb-axis-label').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('Pick rate →');
+    const tip = tipOf(el);
+    svg.selectAll('circle').data(rows).join('circle').attr('cx', (d) => x(d.pick_rate)).attr('cy', (d) => y(d.win_lift)).attr('r', 6)
+      .style('fill', (d) => dash.colors[Math.max(0, rarities.indexOf(d.rarity))]).style('stroke', 'var(--color-panel)').style('stroke-width', 2)
+      .on('pointermove', (e, d) => showTip(tip, el, e, d.card, [`${d.rarity}`, `Pick rate ${d.pick_rate}%`, `Win lift ${d.win_lift}× over ${fmt(d.rounds_held)} rounds`]))
+      .on('pointerleave', () => { tip.hidden = true; });
+    const top = rows.slice().sort((a, b) => Math.abs(b.win_lift - 1) + Math.abs(b.pick_rate - 33) / 60 - (Math.abs(a.win_lift - 1) + Math.abs(a.pick_rate - 33) / 60)).slice(0, 4);
+    svg.selectAll('text.lbl').data(top).join('text').attr('class', 'bb-axis-label lbl').attr('x', (d) => x(d.pick_rate) + (x(d.pick_rate) > W * 0.7 ? -9 : 9)).attr('text-anchor', (d) => (x(d.pick_rate) > W * 0.7 ? 'end' : 'start')).attr('y', (d) => y(d.win_lift)).attr('dy', '0.35em').text((d) => d.card);
+  });
+
+  // ── Cards table ──
+  let sortKey = 'pick_rate', sortDir = -1;
+  document.querySelectorAll('th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+    const k = th.dataset.sort; sortDir = k === sortKey ? -sortDir : (k === 'card' || k === 'rarity' ? 1 : -1); sortKey = k; dash.draw('cardrows');
+  }));
+  dash.draw('cardrows', (tb) => {
+    const rows = ok('cards'); tb.replaceChildren();
+    if (!rows) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.textContent = failed('cards') ? 'Could not load.' : '—'; return; }
+    const sorted = rows.slice().sort((a, b) => { const x = a[sortKey], y = b[sortKey]; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+    for (const r of sorted) {
+      const tr = tb.insertRow();
+      tr.insertCell().textContent = r.card;
+      tr.insertCell().textContent = r.rarity;
+      tr.insertCell().textContent = fmt(r.offered);
+      tr.insertCell().textContent = fmt(r.picked);
+      tr.insertCell().textContent = r.pick_rate + '%';
+      tr.insertCell().textContent = fmt(r.rounds_held);
+      const wl = tr.insertCell(); wl.textContent = r.win_lift == null ? '—' : r.win_lift + '×';
+      if (r.win_lift != null && r.rounds_held >= 10) wl.className = r.win_lift >= 1.25 ? 'bb-bad' : r.win_lift <= 0.8 ? 'bb-warn' : '';
+    }
+  });
+
+  // ── Arena round length ──
+  dash.draw('arenalen', (el) => {
+    const rows = ok('arenas'); if (!rows || !rows.length) return placeholder(el, 'arenas');
+    el.replaceChildren();
+    const W = el.clientWidth, barH = 16, gap = 8;
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Median round length per arena with interquartile range');
+    const probe = svg.append('text').attr('class', 'bb-axis-label');
+    let lw = 0; for (const r of rows) { probe.text(r.arena); lw = Math.max(lw, probe.node().getComputedTextLength()); } probe.remove();
+    const m = { l: Math.min(lw + 10, W * 0.4), r: 40, t: 18, b: 4 };
+    const H = m.t + rows.length * (barH + gap) + m.b;
+    svg.attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.p75_s) * 1.05]).range([m.l, W - m.r]);
+    svg.append('g').attr('transform', `translate(0,${m.t})`).call(d3.axisTop(x).ticks(Math.max(2, Math.floor((W - m.l) / 70))).tickFormat((d) => d + 's').tickSize(-(H - m.t - m.b))).call((g) => g.select('.domain').remove());
+    const g = svg.selectAll('g.row').data(rows).join('g').attr('class', 'row').attr('transform', (d, i) => `translate(0,${m.t + gap / 2 + i * (barH + gap)})`);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', m.l - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => d.arena);
+    g.append('rect').attr('x', m.l).attr('height', barH).attr('rx', 3).attr('width', (d) => Math.max(1, x(d.median_s) - m.l)).style('fill', dash.colors[0]);
+    g.append('line').attr('x1', (d) => x(d.p25_s)).attr('x2', (d) => x(d.p75_s)).attr('y1', barH / 2).attr('y2', barH / 2).style('stroke', 'var(--color-fg)').style('stroke-width', 2);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', (d) => x(d.p75_s) + 4).attr('y', barH / 2).attr('dy', '0.35em').text((d) => d.median_s + 's');
+    const tip = tipOf(el);
+    g.append('rect').attr('width', W).attr('height', barH + gap).attr('y', -gap / 2).style('fill', 'transparent')
+      .on('pointermove', (e, d) => showTip(tip, el, e, d.arena, [`Median ${d.median_s}s (middle half ${d.p25_s}–${d.p75_s}s)`, `${fmt(d.rounds)} rounds`]))
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  // ── Weapons ──
+  dash.draw('weapons', (el) => {
+    const rows = ok('weapons'); if (!rows || !rows.length) return placeholder(el, 'weapons');
+    el.replaceChildren();
+    const W = el.clientWidth, barH = 18, gap = 8, m = { l: 96, r: 70, t: 4, b: 4 };
+    const H = m.t + rows.length * (barH + gap) + m.b;
+    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Kills per weapon');
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.kills)]).range([m.l, W - m.r]);
+    const g = svg.selectAll('g.row').data(rows).join('g').attr('class', 'row').attr('transform', (d, i) => `translate(0,${m.t + i * (barH + gap)})`);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', m.l - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => d.weapon);
+    g.append('rect').attr('x', m.l).attr('height', barH).attr('rx', 3).attr('width', (d) => Math.max(1, x(d.kills) - m.l)).style('fill', (d) => (d.weapon === 'Environment' ? 'var(--cds-chart-muted)' : dash.colors[0]));
+    g.append('text').attr('class', 'bb-axis-label').attr('x', (d) => x(d.kills) + 4).attr('y', barH / 2).attr('dy', '0.35em').text((d) => `${fmt(d.kills)} · ${d.share}%`);
+  });
+
+  // ── Arena table ──
+  dash.draw('arenarows', (tb) => {
+    const rows = ok('arenas'); tb.replaceChildren();
+    if (!rows) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.textContent = failed('arenas') ? 'Could not load.' : '—'; return; }
+    for (const r of rows) {
+      const tr = tb.insertRow();
+      tr.insertCell().textContent = r.arena;
+      tr.insertCell().textContent = fmt(r.rounds);
+      tr.insertCell().textContent = r.median_s;
+      tr.insertCell().textContent = r.deaths_per_round;
+      tr.insertCell().textContent = r.env_pct + '%';
+      tr.insertCell().textContent = r.best_slot;
+      const f = tr.insertCell(); f.textContent = r.fairness == null ? '—' : r.fairness + '×';
+      if (r.fairness >= 1.25 && r.rounds >= 30) f.className = 'bb-bad';
+    }
+  });
+
+  // ── Retention ──
+  dash.draw('rkpi', (el) => {
+    const k = ok('retkpi'); const key = el.dataset.k; const u = el.dataset.unit || '';
+    el.textContent = k && k[0][key] != null ? k[0][key] + u : '—';
+    unskel(el, 'retkpi');
+  });
+
+  dash.draw('retcurve', (el) => {
+    const rows = ok('retcurve'); if (!rows || !rows.length) return placeholder(el, 'retcurve');
+    el.replaceChildren();
+    const W = el.clientWidth, H = 280, m = { l: 44, r: 16, t: 12, b: 34 };
+    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Retention by day since install');
+    const x = d3.scaleLinear().domain([0, 30]).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, 100]).range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.min(10, Math.floor(W / 60))).tickFormat((d) => 'D' + d));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((d) => d + '%').tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove());
+    const line = d3.line().x((d) => x(d.day)).y((d) => y(d.retained_pct)).curve(d3.curveMonotoneX);
+    svg.append('path').datum(rows.filter((r) => r.day > 0)).attr('d', line).style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 2);
+    const marks = rows.filter((r) => [1, 7, 30].includes(r.day));
+    svg.selectAll('circle.k').data(marks).join('circle').attr('class', 'k').attr('cx', (d) => x(d.day)).attr('cy', (d) => y(d.retained_pct)).attr('r', 5).style('fill', dash.colors[0]).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+    svg.selectAll('text.k').data(marks).join('text').attr('class', 'bb-axis-label k').attr('x', (d) => x(d.day) + 7).attr('y', (d) => y(d.retained_pct) - 8).text((d) => d.retained_pct + '%');
+    const tip = tipOf(el);
+    const hover = svg.append('line').style('stroke', 'var(--cds-chart-reference)').attr('y1', m.t).attr('y2', H - m.b).style('opacity', 0);
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+      .on('pointermove', (e) => {
+        const [px] = d3.pointer(e); const d = Math.round(x.invert(px)); const r = rows.find((q) => q.day === d); if (!r) return;
+        hover.attr('x1', x(d)).attr('x2', x(d)).style('opacity', 1);
+        showTip(tip, el, e, 'Day ' + d, [`${r.retained_pct}% played`, `of ${fmt(r.installs)} installs old enough`]);
+      })
+      .on('pointerleave', () => { tip.hidden = true; hover.style('opacity', 0); });
+  });
+
+  dash.draw('funnel', (el) => {
+    const rows = ok('funnel'); if (!rows || !rows.length) return placeholder(el, 'funnel');
+    el.replaceChildren();
+    const W = el.clientWidth, barH = 20, gap = 10;
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Share of new players reaching each step of their first session');
+    const probe = svg.append('text').attr('class', 'bb-axis-label');
+    let lw = 0; for (const r of rows) { probe.text(r.step); lw = Math.max(lw, probe.node().getComputedTextLength()); } probe.remove();
+    const m = { l: Math.min(lw + 10, W * 0.45), r: 48, t: 4, b: 4 };
+    const H = m.t + rows.length * (barH + gap) + m.b;
+    svg.attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+    const x = d3.scaleLinear().domain([0, 100]).range([m.l, W - m.r]);
+    const g = svg.selectAll('g.row').data(rows).join('g').attr('class', 'row').attr('transform', (d, i) => `translate(0,${m.t + i * (barH + gap)})`);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', m.l - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => d.step);
+    g.append('rect').attr('x', m.l).attr('height', barH).attr('rx', 3).attr('width', (d) => Math.max(1, x(d.pct) - m.l))
+      .style('fill', (d, i) => (i === rows.length - 1 ? dash.colors[1] : dash.colors[0]));
+    g.append('text').attr('class', 'bb-axis-label').attr('x', (d) => x(d.pct) + 4).attr('y', barH / 2).attr('dy', '0.35em').text((d) => d.pct + '%');
+    const tip = tipOf(el);
+    g.append('rect').attr('width', W).attr('height', barH + gap).attr('y', -gap / 2).style('fill', 'transparent')
+      .on('pointermove', (e, d) => {
+        const i = rows.indexOf(d), prev = i > 0 && i < rows.length - 1 ? rows[i - 1] : null;
+        showTip(tip, el, e, d.step, [`${fmt(d.installs)} installs · ${d.pct}%`].concat(prev && prev.pct ? [`Lost ${Math.round((1 - d.pct / prev.pct) * 100)}% of the step before`] : []));
+      })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  dash.draw('comeback', (el) => {
+    const all = ok('comeback'); if (!all || !all.length) return placeholder(el, 'comeback');
+    el.replaceChildren();
+    const overall = all.find((r) => r.group === 'Overall');
+    const rows = all.filter((r) => r.group !== 'Overall');
+    const W = el.clientWidth, barH = 16, gap = 6, groupGap = 18;
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Share of sessions followed by another within 7 days, by what the last match was like');
+    const probe = svg.append('text').attr('class', 'bb-axis-label');
+    let lw = 0; for (const r of rows) { probe.text(r.condition); lw = Math.max(lw, probe.node().getComputedTextLength()); } probe.remove();
+    const m = { l: Math.min(lw + 10, W * 0.42), r: 56, t: 20, b: 4 };
+    let yPos = m.t; const pos = [];
+    rows.forEach((r, i) => { if (i > 0 && rows[i - 1].group !== r.group) yPos += groupGap; else if (i === 0) yPos += 14; pos.push(yPos); yPos += barH + gap; });
+    const H = yPos + m.b;
+    svg.attr('height', H).attr('viewBox', `0 0 ${W} ${H}`);
+    const x = d3.scaleLinear().domain([0, 100]).range([m.l, W - m.r]);
+    svg.append('g').attr('transform', `translate(0,${m.t})`).call(d3.axisTop(x).ticks(Math.max(2, Math.floor((W - m.l) / 80))).tickFormat((d) => d + '%').tickSize(-(H - m.t - m.b))).call((g) => g.select('.domain').remove());
+    rows.forEach((r, i) => { if (i === 0 || rows[i - 1].group !== r.group) svg.append('text').attr('class', 'bb-axis-label').attr('x', 0).attr('y', pos[i] - 5).style('font-weight', 600).text(r.group); });
+    const g = svg.selectAll('g.row').data(rows).join('g').attr('class', 'row').attr('transform', (d, i) => `translate(0,${pos[i]})`);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', m.l - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => d.condition);
+    g.append('rect').attr('x', m.l).attr('height', barH).attr('rx', 3).attr('width', (d) => Math.max(1, x(d.return_pct) - m.l)).style('fill', dash.colors[0]);
+    g.append('text').attr('class', 'bb-axis-label').attr('x', (d) => x(d.return_pct) + 4).attr('y', barH / 2).attr('dy', '0.35em').text((d) => d.return_pct + '%');
+    if (overall) svg.append('line').attr('x1', x(overall.return_pct)).attr('x2', x(overall.return_pct)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    const tip = tipOf(el);
+    g.append('rect').attr('width', W).attr('height', barH + gap).attr('y', -gap / 2).style('fill', 'transparent')
+      .on('pointermove', (e, d) => showTip(tip, el, e, d.condition, [`${d.return_pct}% came back within 7 days`, `${fmt(d.sessions)} sessions`].concat(overall ? [`Overall ${overall.return_pct}%`] : [])))
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  dash.draw('cohortrows', (tb) => {
+    const rows = ok('cohorts'); tb.replaceChildren();
+    if (!rows) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.textContent = failed('cohorts') ? 'Could not load.' : '—'; return; }
+    for (const r of rows) {
+      const tr = tb.insertRow();
+      tr.insertCell().textContent = r.week;
+      tr.insertCell().textContent = fmt(r.installs);
+      for (const k of ['d1', 'd7', 'd30']) tr.insertCell().textContent = r[k] == null ? '' : r[k] + '%';
+    }
+  });
+
+  // ── Death map ──
+  dash.draw('deathmap', (el) => {
+    const rows = ok('deaths'); if (!rows || !rows.length) return placeholder(el, 'deaths');
+    el.replaceChildren();
+    const W = el.clientWidth, H = Math.min(520, Math.max(300, W * 0.6));
+    const ext = d3.max(rows, (r) => Math.max(Math.abs(r.x), Math.abs(r.z))) * 1.08 || 10;
+    const side = Math.min(W, H) - 40;
+    const ox = (W - side) / 2, oy = 10;
+    const x = d3.scaleLinear().domain([-ext, ext]).range([ox, ox + side]);
+    const y = d3.scaleLinear().domain([-ext, ext]).range([oy + side, oy]);
+    const svg = d3.select(el).append('svg').attr('height', side + 30).attr('viewBox', `0 0 ${W} ${side + 30}`).attr('role', 'img').attr('aria-label', 'Top-down map of where players died');
+    svg.append('rect').attr('x', ox).attr('y', oy).attr('width', side).attr('height', side).style('fill', 'none').style('stroke', 'var(--cds-chart-grid)');
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', oy).attr('y2', oy + side).style('stroke', 'var(--cds-chart-grid)');
+    svg.append('line').attr('x1', ox).attr('x2', ox + side).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-grid)');
+    const op = Math.max(0.12, Math.min(0.6, 60 / Math.sqrt(rows.length) / 4));
+    svg.append('g').selectAll('circle').data(rows).join('circle').attr('cx', (d) => x(d.x)).attr('cy', (d) => y(d.z)).attr('r', 4)
+      .style('fill', dash.colors[0]).style('fill-opacity', op);
+    svg.append('text').attr('class', 'bb-axis-label').attr('x', ox).attr('y', side + 26).text(`${fmt(rows.length)} deaths · grid spans ±${ext.toFixed(0)}m`);
+  });
+})();
+</script>
+<script>
+{
+  dash.draw('status', (el) => {
+    const d = dash.data('events');
+    el.textContent = d.status === 'loading' ? 'Loading live data…' : d.status === 'error' ? 'Could not load the data: ' + d.message : '';
+    el.hidden = d.status === 'ok';
+  });
+  const sample = new URLSearchParams(location.search).get('sample');
+  const req = sample ? fetch(sample) : fetch("https://rhsnlgelubqbppdbeasq.supabase.co/rest/v1/rpc/public_events", {
+    method: 'POST',
+    headers: { apikey: "sb_publishable_C0uYIxWBUiPhLwtu8Mny9g_nWAAeNVw", 'Content-Type': 'application/json' },
+    body: JSON.stringify({ days: 90 }),
+  });
+  req.then((r) => (r.ok ? r.json() : r.text().then((t) => { throw new Error(r.status + ' ' + t.slice(0, 200)); })))
+     .then((rows) => dash._set({ status: 'ok', data: Array.isArray(rows) ? rows : [] }))
+     .catch((e) => dash._set({ status: 'error', data: [], message: e.message }));
+}
+</script>
+</body>
+</html>
